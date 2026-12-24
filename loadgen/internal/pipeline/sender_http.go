@@ -4,13 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
 )
 
 const maxSenderResponseDrainBytes = 64 << 10
+
+// HTTPStatusError reports a response that did not acknowledge a batch.
+type HTTPStatusError struct {
+	StatusCode int
+	Status     string
+}
+
+func (e *HTTPStatusError) Error() string { return "HTTP status " + e.Status }
 
 func newSenderHTTPClient(maxWorkers int, timeout time.Duration) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -54,5 +61,5 @@ func (c senderClient) deliver(ctx context.Context, batch []Transaction, _ int) e
 	if response.StatusCode == http.StatusNoContent {
 		return nil
 	}
-	return fmt.Errorf("HTTP status %s", response.Status)
+	return &HTTPStatusError{StatusCode: response.StatusCode, Status: response.Status}
 }

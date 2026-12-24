@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"sync/atomic"
 	"time"
 
 	"github.com/PainChopper/ingestion-lab-loadgen/loadgen/internal/api"
@@ -18,7 +17,6 @@ import (
 	"github.com/PainChopper/ingestion-lab-loadgen/loadgen/internal/pipeline"
 
 	zaplogfmt "github.com/jsternberg/zap-logfmt"
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -40,8 +38,8 @@ func runServe(appCtx context.Context, configPath string) error {
 	}
 	defer func() { _ = logger.Sync() }()
 
-	state := control.New(cfg, pipelineOptions(cfg, logger), logger)
-	metrics := newPrometheusMetrics()
+	metrics := newPrometheusMetrics(cfg)
+	state := newController(cfg, metrics, logger)
 	metrics.targetTPS.Set(float64(cfg.Throttler.RequestedTPS.Initial))
 
 	handler := newServiceHandler(state, metrics, cfg, logger)
@@ -83,6 +81,12 @@ func prepareSourceAsync(path string) <-chan control.SourceResult {
 	return ready
 }
 
+func newController(cfg config.Config, metrics *prometheusMetrics, logger *zap.Logger) *control.Controller {
+	options := pipelineOptions(cfg, logger)
+	options.OnAttempt = metrics.observeAttempt
+	return control.New(cfg, options, logger)
+}
+
 func pipelineOptions(cfg config.Config, logger *zap.Logger) pipeline.Options {
 	delays := make([]time.Duration, len(cfg.Sender.Retry.DelaysMS))
 	for i, delay := range cfg.Sender.Retry.DelaysMS {
@@ -102,29 +106,6 @@ func pipelineOptions(cfg config.Config, logger *zap.Logger) pipeline.Options {
 		RetryJitterPercent: cfg.Sender.Retry.JitterPercent,
 		Logger:             logger,
 	}
-}
-
-type prometheusMetrics struct {
-	registry *prometheus.Registry
-
-	targetTPS prometheus.Gauge
-
-	run atomic.Pointer[pipeline.Pipeline]
-}
-
-func newPrometheusMetrics() *prometheusMetrics {
-	reg := prometheus.NewRegistry()
-	target := prometheus.NewGauge(prometheus.GaugeOpts{Name: "loadgen_target_tps"})
-	metrics := &prometheusMetrics{registry: reg, targetTPS: target}
-	total := prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "loadgen_transactions_total"}, func() float64 {
-		run := metrics.run.Load()
-		if run == nil {
-			return 0
-		}
-		return float64(run.CompletedTotal())
-	})
-	reg.MustRegister(target, total)
-	return metrics
 }
 
 func newApplicationLogger(level string, output io.Writer) (*zap.Logger, error) {

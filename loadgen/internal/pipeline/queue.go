@@ -67,11 +67,11 @@ func (q *batchQueue) beginBlockedSend(batch []Transaction) blockedChannelSend {
 func (send blockedChannelSend) wait(ctx context.Context) bool {
 	select {
 	case send.queue.ch <- send.batch:
-		send.queue.finishBlockedWriter(send.blockedID, time.Now())
+		send.queue.finishBlockedWriter(send.blockedID)
 		send.queue.recordSend(len(send.batch))
 		return true
 	case <-ctx.Done():
-		send.queue.finishBlockedWriter(send.blockedID, time.Now())
+		send.queue.finishBlockedWriter(send.blockedID)
 		return false
 	}
 }
@@ -125,10 +125,12 @@ func (q *batchQueue) startBlocked(now time.Time) uint64 {
 	return id
 }
 
-func (q *batchQueue) finishBlockedWriter(id uint64, now time.Time) {
+func (q *batchQueue) finishBlockedWriter(id uint64) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.finishBlockedLocked(id, now)
+	// Read the clock under the lock: a snapshot that counted this wait as active
+	// ran earlier, so the accumulated blocked time cannot fall below what it reported.
+	q.finishBlockedLocked(id, time.Now())
 }
 
 func (q *batchQueue) finishBlockedLocked(id uint64, now time.Time) {

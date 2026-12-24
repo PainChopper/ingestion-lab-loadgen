@@ -103,7 +103,7 @@ See [architecture decisions](docs/decisions.md) for the tradeoffs.
 
 - [Configuration](docs/configuration.md) for TOML settings, delivery, and shutdown.
 - [HTTP API](docs/api.md) for snapshots, commands, and CLI examples. Open [Swagger UI](http://127.0.0.1:8080/developer/swagger/ui/) while LoadGen is running.
-- [Observability](docs/observability.md) for Prometheus metrics, Go profiling, and the monitoring services in [`infra/`](infra/docker-compose.yml).
+- [Observability](docs/observability.md) for Prometheus metrics, the Grafana dashboard, Go profiling, and the monitoring services in [`infra/`](infra/docker-compose.yml).
 - [Testing](docs/testing.md) for Go and frontend checks.
 
 ## Code and data

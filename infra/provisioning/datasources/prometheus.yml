@@ -8,3 +8,6 @@ datasources:
     url: http://prometheus:9090
     isDefault: true
     editable: true
+    jsonData:
+      # Matches the scrape interval in prometheus.yml, so that $__rate_interval fits it.
+      timeInterval: 2s

@@ -22,7 +22,10 @@ type Options struct {
 	RetryDelays        []time.Duration
 	RetryJitterPercent int
 	// Logger defaults to a no-op logger when nil.
-	Logger     *zap.Logger
+	Logger *zap.Logger
+	// OnAttempt, when set, observes every finished delivery attempt. number starts at 1
+	// for each batch and err is nil on acceptance. Senders call it concurrently.
+	OnAttempt  func(number int, duration time.Duration, err error)
 	OpenFile   func(string) (ReaderFile, error)
 	Deliver    func(context.Context, []Transaction, int) error
 	RandomIntN func(int) int

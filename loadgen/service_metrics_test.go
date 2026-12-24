@@ -52,7 +52,7 @@ func TestConfirmedMetricIsCurrentWithoutTicks(t *testing.T) {
 			return ctx.Err()
 		}
 		owner := control.New(cfg, options, logger)
-		metrics := newPrometheusMetrics()
+		metrics := newPrometheusMetrics(cfg)
 		ready := make(chan control.SourceResult, 1)
 		ready <- control.SourceResult{Source: source}
 		ctx, cancel := context.WithCancel(t.Context())

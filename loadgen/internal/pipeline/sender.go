@@ -53,6 +53,7 @@ type senderPool struct {
 	queue         *batchQueue
 	completed     atomic.Int64
 	deliver       func(context.Context, []Transaction, int) error
+	onAttempt     func(int, time.Duration, error)
 	client        *http.Client
 	logger        *zap.Logger
 }
@@ -74,6 +75,7 @@ func startSenderPool(
 		retry:         newRetryPolicy(cfg),
 		queue:         queue,
 		deliver:       cfg.Deliver,
+		onAttempt:     cfg.OnAttempt,
 		logger:        cfg.Logger,
 	}
 	if pool.deliver == nil {
@@ -241,7 +243,12 @@ func (p *senderPool) processBatch(worker *senderWorker, batch []Transaction) boo
 		if p.ctx.Err() != nil {
 			return false
 		}
-		if err := p.deliver(p.ctx, batch, attempt); err == nil {
+		started := time.Now()
+		err := p.deliver(p.ctx, batch, attempt)
+		if p.onAttempt != nil {
+			p.onAttempt(attempt, time.Since(started), err)
+		}
+		if err == nil {
 			return true
 		}
 		if p.ctx.Err() != nil {

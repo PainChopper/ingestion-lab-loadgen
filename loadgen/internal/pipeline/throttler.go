@@ -116,14 +116,14 @@ func (t *throttler) forwardBatch(
 		blockedID := t.output.startBlocked(time.Now())
 		select {
 		case <-ctx.Done():
-			t.output.finishBlockedWriter(blockedID, time.Now())
+			t.output.finishBlockedWriter(blockedID)
 			return time.Time{}, false
 		case update := <-t.updates:
-			t.output.finishBlockedWriter(blockedID, time.Now())
+			t.output.finishBlockedWriter(blockedID)
 			*settings = update
 		case t.output.ch <- batch:
 			sentAt := time.Now()
-			t.output.finishBlockedWriter(blockedID, sentAt)
+			t.output.finishBlockedWriter(blockedID)
 			t.output.recordSend(len(batch))
 			return sentAt, true
 		}

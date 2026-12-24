@@ -285,6 +285,9 @@ func TestRuntimeSourceFaultCollectsLateSuccessExactlyOnce(t *testing.T) {
 	}
 	assertServiceDrainLog(t, loop.logs.output.String(), 1, false)
 	assertConfirmedMetric(t, loop.metrics, 1)
+	if got := gatherSamples(t, loop.metrics)["loadgen_delivery_attempt_duration_seconds{outcome=accepted}"]; got != 1 {
+		t.Errorf("accepted attempts = %v, want 1", got)
+	}
 }
 
 func assertCommandHTTP(t *testing.T, mux http.Handler, body string, want int) {
@@ -332,8 +335,8 @@ func startServiceLoop(t *testing.T, cfg config.Config) serviceLoop {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := control.New(cfg, pipelineOptions(cfg, logger), logger)
-	metrics := newPrometheusMetrics()
+	metrics := newPrometheusMetrics(cfg)
+	owner := newController(cfg, metrics, logger)
 	mux := newServiceHandler(owner, metrics, cfg, zap.NewNop())
 	events := control.Events{
 		Source:              prepareSourceAsync(cfg.Source.Path),
@@ -436,17 +439,11 @@ func assertServiceDrainLog(t *testing.T, output string, confirmed int64, require
 
 func assertConfirmedMetric(t *testing.T, metrics *prometheusMetrics, want int64) {
 	t.Helper()
-	families, err := metrics.registry.Gather()
-	if err != nil {
-		t.Fatal(err)
+	got, ok := gatherSamples(t, metrics)["loadgen_transactions_total"]
+	if !ok {
+		t.Fatal("confirmed metric missing")
 	}
-	for _, family := range families {
-		if family.GetName() == "loadgen_transactions_total" {
-			if got := family.GetMetric()[0].GetCounter().GetValue(); got != float64(want) {
-				t.Fatalf("confirmed metric = %v, want %d", got, want)
-			}
-			return
-		}
+	if got != float64(want) {
+		t.Fatalf("confirmed metric = %v, want %d", got, want)
 	}
-	t.Fatal("confirmed metric missing")
 }

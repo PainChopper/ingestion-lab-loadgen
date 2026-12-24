@@ -60,7 +60,7 @@ func TestBatchQueueSnapshotAccumulatesSubMillisecondBlockedDurations(t *testing.
 		t.Fatalf("active readerChannel measurements = %+v", active)
 	}
 
-	telemetry.finishBlockedWriter(1, now)
+	telemetry.finishBlockedLocked(1, now)
 	completed := telemetry.snapshot(now)
 	if completed.BlockedSenders != 0 || completed.OldestBlockedSenderMS != 0 || completed.BlockedMS != 1 {
 		t.Fatalf("completed readerChannel measurements = %+v", completed)
@@ -77,12 +77,12 @@ func TestBatchQueueTracksConcurrentBlockedWritersIndependently(t *testing.T) {
 		t.Fatalf("two writers = %+v", active)
 	}
 
-	telemetry.finishBlockedWriter(first, now)
+	telemetry.finishBlockedLocked(first, now)
 	remaining := telemetry.snapshot(now.Add(time.Millisecond))
 	if remaining.BlockedSenders != 1 || remaining.OldestBlockedSenderMS != 3 || remaining.BlockedMS != 6 {
 		t.Fatalf("remaining writer = %+v", remaining)
 	}
-	telemetry.finishBlockedWriter(second, now.Add(time.Millisecond))
+	telemetry.finishBlockedLocked(second, now.Add(time.Millisecond))
 	completed := telemetry.snapshot(now.Add(2 * time.Millisecond))
 	if completed.BlockedSenders != 0 || completed.OldestBlockedSenderMS != 0 || completed.BlockedMS != 6 {
 		t.Fatalf("completed writers = %+v", completed)
